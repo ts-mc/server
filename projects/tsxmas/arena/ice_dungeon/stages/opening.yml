@@ -1,0 +1,15 @@
+EventHandlers:
+  enter:
+    Event: STAGE_STARTED
+    Actions:
+      timer:
+        Type: run_command
+        Target: ALIVE_PLAYERS
+        Commands: ['tsxmas wave %player_name% start']
+      wave:
+        Type: create_var
+        Name: wave
+        InitialValue: 1
+        Limited: false
+      rest_clock: {Type: create_var, Name: rest_seconds, InitialValue: 15, Limited: false}
+      begin: {Type: set_stage, StageId: fight}

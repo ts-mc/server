@@ -21,6 +21,7 @@ public final class TSXMASPlugin extends JavaPlugin {
     private Expansion expansion;
     private Presentation presentation;
     private Leaderboards leaderboards;
+    ChristmasCup cup;
     private long lastFailure;
     @Override public void onEnable() {
         try {
@@ -32,11 +33,16 @@ public final class TSXMASPlugin extends JavaPlugin {
             for(String name:List.of("xmas","tsxmas")) {Objects.requireNonNull(getCommand(name)).setExecutor(commands);getCommand(name).setTabCompleter(commands);}
             getServer().getPluginManager().registerEvents(menus,this);
             getServer().getPluginManager().registerEvents(new WorldEvents(this),this);
+            if(settings.config().getBoolean("competition.enabled")) {
+                cup=new ChristmasCup(this);
+                getServer().getPluginManager().registerEvents(cup,this);
+                cup.hookVotes();
+            }
             presentation=new Presentation(this);
             getServer().getScheduler().runTaskLater(this,presentation::refresh,40L);
             if(integrations.has("PlaceholderAPI")) {expansion=new Expansion(this);expansion.register();}
             getServer().getScheduler().runTaskTimer(this,()->{
-                try {events.tick();for(Player player:Bukkit.getOnlinePlayers()) rewards.deliver(player);}
+                try {if(cup!=null)cup.tick();else events.tick();for(Player player:Bukkit.getOnlinePlayers()) rewards.deliver(player);}
                 catch(Exception e) {if(System.currentTimeMillis()-lastFailure>60000){getLogger().severe("Event scheduler failed: "+e.getClass().getSimpleName()+"; inspect configuration and database");lastFailure=System.currentTimeMillis();}}
             },200L,200L);
             getServer().getScheduler().runTaskTimer(this,presentation::updateLeaderboards,20L,20L);
@@ -52,7 +58,8 @@ public final class TSXMASPlugin extends JavaPlugin {
     public void reloadSettings() throws Exception {
         Settings candidate=new Settings(getDataFolder().toPath());
         if(!candidate.season.equals(settings.season) || !candidate.files.get("database").getString("file").equals(settings.files.get("database").getString("file")) || candidate.year!=settings.year)throw new IllegalArgumentException("Season, year and database changes require a restart and backup");
-        if(candidate.config().getBoolean("enabled")) {
+        if(candidate.config().getBoolean("competition.enabled")!=(cup!=null))throw new IllegalArgumentException("Competition mode changes require a restart");
+        if(cup==null && candidate.config().getBoolean("enabled")) {
             var errors=candidate.validateWorld();
             for(String event:Events.NAMES)if(!events.state(event).equals("STOPPED"))errors.addAll(candidate.validateWorld(event));
             if(!errors.isEmpty())throw new IllegalArgumentException(String.join("; ",errors));

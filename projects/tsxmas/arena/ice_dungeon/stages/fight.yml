@@ -1,0 +1,25 @@
+Tasks:
+  clear:
+    Type: kill_mobs
+    Display: Clear the ice arena
+    Amount: {Min: 6, Max: 6}
+EventHandlers:
+  begin:
+    Event: STAGE_STARTED
+    Actions:
+      objective: {Type: add_task, TaskId: clear, Replace: true}
+      spawn:
+        Type: spawn_mob
+        MobId: 'ada:zombie'
+        SpawnerId: ice_gate
+        Amount:
+          Initial: {Min: 6, Max: 6}
+  clear:
+    Event: STAGE_FINISHED
+    Actions:
+      credit:
+        Type: run_command
+        Target: ALIVE_PLAYERS
+        Commands: ['tsxmas wave %player_name% %var_raw_wave%']
+      loot: {Type: generate_loot, Specific: true, LootChestIds: ice_cache}
+      rest: {Type: set_stage, StageId: rest}

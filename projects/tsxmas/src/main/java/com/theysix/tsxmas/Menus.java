@@ -25,6 +25,58 @@ public final class Menus implements Listener {
         meta.displayName(Component.text(title,NamedTextColor.AQUA));meta.lore(lore.stream().map(s->Component.text(s,NamedTextColor.GRAY)).toList());item.setItemMeta(meta);
         v.inventory.setItem(slot,item);if(action!=null)v.actions.put(slot,action);
     }
+    void cupMenu(Player player){
+        View v=view("Christmas • 15 Discord role places",36);
+        button(v,2,Material.SPRUCE_SAPLING,"Winter hub",List.of("Explore from December 1"),"hub",1);
+        button(v,4,Material.CHEST,"Advent calendar",List.of("One active hour each day"),"calendar",1);
+        button(v,6,Material.RED_SHULKER_BOX,"Present hunt",List.of("Enter from December 24","Your timer starts on entry"),"hunt",1);
+        button(v,13,Material.IRON_SWORD,"Enter ice dungeon",List.of("Survive waves and resupply between fights"),"dungeon",1);
+        Material[] icons={Material.CHEST,Material.BLUE_ICE,Material.PAPER,Material.CLOCK,Material.GOLDEN_HELMET};
+        for(int i=0;i<ChristmasCup.TRACKS.size();i++){
+            String track=ChristmasCup.TRACKS.get(i);
+            button(v,20+i,icons[i],track.toUpperCase(Locale.ROOT),List.of(ChristmasCup.PLACES.get(i)+" role places","View standings"),"top "+track,1);
+        }
+        player.openInventory(v.inventory);
+    }
+    void cupWinners(Player pl) throws Exception {
+        if(!pl.hasPermission("tsxmas.staff"))throw new IllegalArgumentException(p.text("no-permission"));
+        View v=view("Xmas role winners",54);int slot=0;
+        for(var winner:p.cup.winners()){
+            String discord=p.cup.discordId(winner.uuid());
+            String detail=discord==null||discord.isBlank()?"Discord account not linked":"Discord ID: "+discord;
+            button(v,slot++,Material.PLAYER_HEAD,winner.track()+" #"+winner.place()+" · "+p.playerName(winner.uuid()),List.of("Minecraft UUID: "+winner.uuid(),detail,"Score: "+winner.score()),null,1);
+        }
+        if(slot==0)button(v,22,Material.PAPER,"No qualifying winners yet",List.of(),null,1);
+        pl.openInventory(v.inventory);
+    }
+    void cupCalendar(Player pl) throws Exception {
+        View v=view("December • daily active play",45);
+        String id=pl.getUniqueId().toString();
+        var days=p.store().markedKeys("cup-days",id);
+        var today=java.time.LocalDate.now(p.settings().zone);
+        for(int day=1;day<=25;day++){
+            var date=java.time.LocalDate.of(p.settings().year,12,day);
+            boolean done=days.contains(date.toString());
+            String info=done?"Completed":date.equals(today)?p.store().get("cup-play",id,date.toString(),"0")+" / 3600 seconds":date.isBefore(today)?"Missed":"Upcoming";
+            button(v,8+day,done?Material.LIME_DYE:Material.CLOCK,"December "+day,List.of(info),null,day);
+        }
+        button(v,40,Material.ARROW,"Christmas hub menu",List.of(),"menu",1);pl.openInventory(v.inventory);
+    }
+    void cupBoard(Player pl,String track) throws Exception {
+        var rows=p.cup.ranking(track,28);View v=view("Christmas • "+track,54);
+        int i=0;
+        for(var row:rows){
+            var lore=new ArrayList<String>();
+            lore.add(row.get("score")+" "+switch(track){case "hunt"->"presents";case "dungeon"->"waves";case "votes"->"votes";case "advent"->"days / 25";default->"hill seconds";});
+            if(track.equals("hunt")||track.equals("dungeon")){
+                long ms=Long.parseLong(row.get("elapsed"));
+                lore.add(String.format(Locale.ROOT,"%d:%02d.%03d elapsed",ms/60000,ms/1000%60,ms%1000));
+            }
+            button(v,10+(i/7)*9+i%7,Material.PAPER,"#"+(i+1)+" "+p.playerName(row.get("owner")),lore,null,1);i++;
+        }
+        if(i==0)button(v,22,Material.PAPER,"No scores yet",List.of(),null,1);
+        button(v,49,Material.ARROW,"All standings",List.of(),"menu",1);pl.openInventory(v.inventory);
+    }
     public void main(Player player) {
         View v=view(p.text("menu-title"),27);
         String[] names={"calendar","hunt","delivery","build","secret","raffle","market"};
@@ -43,11 +95,12 @@ public final class Menus implements Listener {
         int pages=Math.max(1,(ids.size()+27)/28);
         if(page<1 || page>pages)throw new IllegalArgumentException("Choose a page between 1 and "+pages);
         int offset=(page-1)*28;
+        var completed=p.store().markedKeys(event,player.getUniqueId().toString());
         for(int index=offset;index<Math.min(ids.size(),offset+28);index++) {
             String id=ids.get(index);int position=index-offset;int slot=10+(position/7)*9+position%7;
             String point=event.equals("delivery")?id:p.settings().events().getString("hunt.objectives."+id+".location");
             var loc=p.settings().point(point);
-            boolean done=!p.store().get(event,player.getUniqueId().toString(),id,"").isEmpty();
+            boolean done=completed.contains(id);
             button(v,slot,done?Material.LIME_DYE:Material.CHEST,id,List.of(done?p.text("activity-complete"):p.text("activity-visit"),event.equals("delivery")?"X: "+loc.getBlockX()+" Y: "+loc.getBlockY()+" Z: "+loc.getBlockZ():p.text("hunt-search-hint")),done?null:event+(event.equals("delivery")?" deliver ":" find ")+id,1);
         }
         if(page>1)button(v,45,Material.ARROW,p.text("activity-previous"),List.of(),event+" menu "+(page-1),1);
@@ -76,11 +129,17 @@ public final class Menus implements Listener {
     public void calendar(Player player,boolean preview) throws Exception {
         if(preview && !player.hasPermission("tsxmas.staff")) throw new IllegalArgumentException(p.text("no-permission"));
         View v=view(p.text("calendar-title")+(preview?" (Preview)":""),45);
+        String owner=player.getUniqueId().toString();
+        var claimed=p.store().markedKeys("calendar",owner);
+        var unlocked=p.store().markedKeys("unlock",owner);
+        var now=java.time.Instant.now();
         for(int day=1;day<=25;day++) {
-            var state=p.events().calendar(player,day);
+            String key="day-"+day;
+            var state=AdventClock.state(now,p.settings().zone,p.settings().year,day,claimed.contains(key),p.settings().config().getString("calendar.missed-days"),unlocked.contains(key));
             Material icon=switch(state) {case CLAIMED->Material.LIME_STAINED_GLASS_PANE;case AVAILABLE->Material.CHEST;case MISSED->Material.GRAY_STAINED_GLASS_PANE;default->Material.RED_STAINED_GLASS_PANE;};
-            button(v,day+8,icon,"December "+day,List.of(p.text("calendar-"+state.name().toLowerCase(Locale.ROOT)),"Reward: "+p.settings().config().getString("calendar.days."+day)),preview?null:"calendar claim "+day,day);
+            button(v,day+8,icon,"December "+day,List.of(p.text("calendar-"+state.name().toLowerCase(Locale.ROOT)),"Reward: "+p.settings().config().getString("calendar.days."+day)),!preview && state==AdventClock.Day.AVAILABLE?"calendar claim "+day:null,day);
         }
+        button(v,40,Material.ARROW,p.text("leaderboard-back"),List.of(),"menu",1);
         player.openInventory(v.inventory);
     }
     public void market(Player player) throws Exception {
@@ -98,7 +157,9 @@ public final class Menus implements Listener {
         event.setCancelled(true);
         if(!(event.getWhoClicked() instanceof Player player) || event.getRawSlot()<0 || event.getRawSlot()>=v.inventory.getSize())return;
         String action=v.actions.get(event.getRawSlot());
-        if(action!=null) Bukkit.getScheduler().runTask(p,()->{player.closeInventory();p.commands().execute(player,false,action.split(" "));});
+        if(action!=null) Bukkit.getScheduler().runTask(p,()->{
+            if(!player.isOnline() || player.getOpenInventory().getTopInventory().getHolder()!=v)return;
+            player.closeInventory();p.commands().execute(player,false,action.split(" "));});
     }
     @EventHandler public void drag(InventoryDragEvent event) {if(event.getView().getTopInventory().getHolder() instanceof View)event.setCancelled(true);}
 }

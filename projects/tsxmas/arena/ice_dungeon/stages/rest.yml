@@ -1,0 +1,13 @@
+EventHandlers:
+  start:
+    Event: STAGE_STARTED
+    Actions:
+      reset: {Type: modify_var, Variable: rest_seconds, Operation: SET, Value: 15}
+  clock:
+    Event: DUNGEON_TICK
+    Conditions:
+      ready: {Type: var_value, Cached: true, Variable: rest_seconds, Operator: '<=', Value: 1}
+    Actions:
+      count: {Type: modify_var, Variable: rest_seconds, Operation: MINUS, Value: 1}
+      next_wave: {Type: modify_var, Variable: wave, Operation: PLUS, Value: 1, RunIf: ready}
+      fight: {Type: set_stage, StageId: fight, RunIf: ready}

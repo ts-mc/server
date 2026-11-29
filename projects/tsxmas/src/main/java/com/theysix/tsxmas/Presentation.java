@@ -29,7 +29,7 @@ public final class Presentation implements AutoCloseable {
     }
     @SuppressWarnings("unchecked")
     public void refresh() {
-        close();if(!p.settings().config().getBoolean("enabled"))return;
+        close();if(p.cup!=null)return;if(!p.settings().config().getBoolean("enabled"))return;
         var y=p.settings().locations();
         if(p.integrations().has("FancyNpcs"))for(String name:y.getConfigurationSection("npcs").getKeys(false)) {
             if(!y.getBoolean("npcs."+name+".configured"))continue;

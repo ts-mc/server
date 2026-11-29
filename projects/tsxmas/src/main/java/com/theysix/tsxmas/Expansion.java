@@ -16,6 +16,15 @@ public final class Expansion extends PlaceholderExpansion {
             if(parameter.startsWith("state_"))return p.events().state(parameter.substring(6));
             if(parameter.startsWith("top_")) {
                 String[] parts=parameter.split("_");
+                if(p.cup!=null){
+                    if(parts.length!=4 || !ChristmasCup.TRACKS.contains(parts[1]) || !parts[2].matches("[1-9][0-9]?"))return null;
+                    int position=Integer.parseInt(parts[2]);
+                    if(position>28)return null;
+                    var rows=p.cup.ranking(parts[1],28);
+                    if(position>rows.size())return parts[3].equals("name")?"—":"0";
+                    var row=rows.get(position-1);
+                    return switch(parts[3]){case "name"->p.playerName(row.get("owner"));case "score","elapsed"->row.get(parts[3]);case "rank"->parts[2];default->null;};
+                }
                 if(parts.length!=4||!Events.NAMES.contains(parts[1])||!parts[2].matches("[1-9][0-9]?")||!java.util.List.of("name","score","rank").contains(parts[3]))return null;
                 int position=Integer.parseInt(parts[2]);var board=p.leaderboards().board(parts[1]);
                 if(position>28)return null;

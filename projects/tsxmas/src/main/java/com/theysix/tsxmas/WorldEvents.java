@@ -52,6 +52,7 @@ public final class WorldEvents implements Listener {
         if(e.getHand()==EquipmentSlot.HAND && venue(e.getPlayer().getLocation()) && e.getPlayer().hasPermission("tsxmas.player"))handleMarker(e.getPlayer(),e.getRightClicked().getLocation());
     }
     private void handleMarker(Player player,Location click) {
+        if(p.cup!=null)return;
         for(String stop:p.settings().events().getStringList("delivery.stops"))if(matches(click,stop,true)) {
             try {if(p.events().awaitingDelivery(player,stop)){p.tryPlayer(player,()->p.events().deliver(player,stop));return;}}
             catch(Exception e){p.reply(player,"Unable to read your route. Please contact staff.");return;}

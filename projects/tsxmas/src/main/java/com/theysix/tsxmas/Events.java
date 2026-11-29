@@ -50,7 +50,7 @@ public final class Events {
         rewards.deliver(player);p.msg(player,"claimed");
     }
     public long progress(String feature,String uuid) throws Exception {
-        return db.list(feature).stream().filter(r->r.get("owner").equals(uuid)).count();
+        return Long.parseLong(db.query("SELECT COUNT(*) AS total FROM state WHERE season=? AND scope=? AND owner=?",db.season,feature,uuid).getFirst().get("total"));
     }
     public List<String> top(String feature) throws Exception {
         return db.query("SELECT owner,COUNT(*) AS total FROM state WHERE season=? AND scope=? GROUP BY owner ORDER BY total DESC,owner LIMIT 10",db.season,feature).stream().map(r->p.playerName(r.get("owner"))+": "+r.get("total")).toList();

@@ -58,3 +58,14 @@ leaderboards:
   # Existing season records; no automatic rewards or progress resets.
   limit: 10
   refresh-seconds: 10
+
+# Standalone Christmas competition. Set world names after importing owned maps.
+competition:
+  enabled: true
+  hub-world: lobby_winter
+  hunt-world: present_hunt
+  dungeon-world: dungeon
+  # Center block [x, y, z] in the hub; four-block radius.
+  hill: []
+  # Quoted block coordinates in the shopping hunt, e.g. '10,65,-12'.
+  presents: []

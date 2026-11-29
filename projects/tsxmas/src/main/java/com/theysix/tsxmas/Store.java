@@ -70,6 +70,13 @@ public final class Store implements AutoCloseable {
     public synchronized List<Map<String,String>> list(String scope) throws SQLException {
         return query("SELECT owner,key,value FROM state WHERE season=? AND scope=? ORDER BY owner,key",season,scope);
     }
+    public synchronized Set<String> markedKeys(String scope, String owner) throws SQLException {
+        Set<String> keys = new HashSet<>();
+        for (var row : query("SELECT key FROM state WHERE season=? AND scope=? AND owner=? AND value<>''", season, scope, owner)) {
+            keys.add(row.get("key"));
+        }
+        return keys;
+    }
     public synchronized long tokens(String uuid) throws SQLException {
         var r=query("SELECT tokens FROM wallets WHERE season=? AND uuid=?",season,uuid);
         return r.isEmpty()?0:Long.parseLong(r.getFirst().get("tokens"));

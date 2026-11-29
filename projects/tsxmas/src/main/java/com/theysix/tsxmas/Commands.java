@@ -38,6 +38,27 @@ public final class Commands implements CommandExecutor,TabCompleter {
     private void run(CommandSender sender,boolean admin,String[] args,boolean confirmed) throws Exception {
         permission(sender,admin?"tsxmas.admin":"tsxmas.player");
         String cmd=args.length==0?(admin?"help":"menu"):args[0].toLowerCase(Locale.ROOT);
+        if(p.cup!=null){
+            if(admin && (cmd.equals("roster")||cmd.equals("winners"))){
+                if(sender instanceof Player pl)p.menus().cupWinners(pl);
+                else for(var winner:p.cup.winners())p.reply(sender,winner.track()+" #"+winner.place()+" · "+p.playerName(winner.uuid())+" · "+String.valueOf(p.cup.discordId(winner.uuid())));
+                return;
+            }
+            if(admin && cmd.equals("wave")){p.cup.wave(sender,args);return;}
+            if(!admin && !List.of("pack","rewards","music").contains(cmd)){
+                switch(cmd){
+                    case "menu","events","help" -> p.menus().cupMenu(player(sender));
+                    case "calendar","advent" -> p.menus().cupCalendar(player(sender));
+                    case "hub","hunt","dungeon" -> p.cup.enter(player(sender),cmd);
+                    case "top","leaderboards","leaderboard" -> {
+                        if(args.length<2)p.menus().cupMenu(player(sender));
+                        else p.menus().cupBoard(player(sender),args[1]);
+                    }
+                    default -> throw new IllegalArgumentException("Open /xmas for Christmas activities.");
+                }
+                return;
+            }
+        }
         if(admin){admin(sender,cmd,args,confirmed);return;}
         Store db=p.store(); Events events=p.events();
         if(Events.NAMES.contains(cmd)&&args.length>1&&args[1].equalsIgnoreCase("top")) {showLeaderboard(sender,cmd);return;}
@@ -53,7 +74,15 @@ public final class Commands implements CommandExecutor,TabCompleter {
             case "menu","events" -> p.menus().main(player(sender));
             case "rewards" -> {Player pl=player(sender);p.rewards().deliver(pl);p.reply(sender,p.text("rewards-pending")+db.query("SELECT status,COUNT(*) AS count FROM outbox WHERE season=? AND uuid=? AND status!='DONE' GROUP BY status",db.season,key(sender)));}
             case "stats" -> p.reply(sender,"Tokens: "+db.tokens(key(sender))+" | Hunt: "+events.progress("hunt",key(sender))+" | Deliveries: "+events.progress("delivery",key(sender))+" | Calendar: "+events.progress("calendar",key(sender)));
-            case "pack" -> {Player pl=player(sender);if(args.length>1&&args[1].equals("off"))pl.removeResourcePack(UUID.fromString(p.settings().config().getString("resource-pack.id")));else p.sendPack(pl);}
+            case "pack" -> {
+                Player pl=player(sender);
+                var config=p.settings().config();
+                if(args.length>1 && args[1].equals("off")) {
+                    if(config.getBoolean("resource-pack.enabled") && config.getBoolean("resource-pack.required"))
+                        throw new IllegalArgumentException("The Christmas resource pack is required.");
+                    pl.removeResourcePack(UUID.fromString(config.getString("resource-pack.id")));
+                } else p.sendPack(pl);
+            }
             case "calendar" -> {
                 if(args.length<2)p.menus().calendar(player(sender),false);
                 else switch(args[1]) {
@@ -176,7 +205,7 @@ public final class Commands implements CommandExecutor,TabCompleter {
     }
     private void admin(CommandSender sender,String cmd,String[] args,boolean confirmed) throws Exception {
         switch(cmd) {
-            case "help" -> p.reply(sender,"/tsxmas setup|validate|version|reload|backup|restore|migrate|debug|resolve|shutdown");
+            case "help" -> p.reply(sender,"/tsxmas setup|validate|winners|version|reload|backup|restore|migrate|debug|resolve|shutdown");
             case "setup","validate" -> {var errors=p.settings().validateWorld(args.length>1?args[1]:null);if(errors.isEmpty())p.msg(sender,"validation-ok");else errors.forEach(l->p.reply(sender,l));}
             case "version" -> p.reply(sender,"TSXMAS "+p.getPluginMeta().getVersion()+" | Paper "+Bukkit.getMinecraftVersion()+" | Java "+Runtime.version().feature());
             case "reload" -> {p.reloadSettings();p.msg(sender,"reloaded");}
@@ -195,6 +224,10 @@ public final class Commands implements CommandExecutor,TabCompleter {
     }
     @Override public List<String> onTabComplete(CommandSender sender,Command command,String alias,String[] args) {
         boolean admin=command.getName().equals("tsxmas");if(!sender.hasPermission(admin?"tsxmas.admin":"tsxmas.player"))return List.of();
+        if(p.cup!=null && !admin){
+            List<String> choices=args.length==1?List.of("menu","hub","calendar","hunt","dungeon","top","pack","rewards"):args.length==2&&args[0].equals("top")?ChristmasCup.TRACKS:List.of();
+            return choices.stream().filter(s->s.startsWith(args[args.length-1])).toList();
+        }
         List<String> result=new ArrayList<>();
         if(args.length==1) {
             result.addAll(admin?List.of("setup","validate","version","reload","backup","restore","migrate","shutdown"):List.of("help","menu","calendar","events","rewards","stats","hunt","delivery","build","secret","raffle","market","pack","music","grinch","top","leaderboards"));
@@ -214,14 +247,19 @@ public final class Commands implements CommandExecutor,TabCompleter {
                 }
                 case "setup","validate" -> {if(admin)result.addAll(Events.NAMES);}
                 case "calendar" -> {result.add("claim");if(sender.hasPermission("tsxmas.staff"))result.addAll(List.of("preview","unlock"));}
-                case "hunt" -> {result.addAll(List.of("progress","top","find"));if(sender.hasPermission("tsxmas.staff"))result.addAll(List.of("reset","reload"));}
-                case "delivery" -> {result.addAll(List.of("start","progress","deliver"));if(sender.hasPermission("tsxmas.staff"))result.add("reset");}
+                case "hunt" -> {result.addAll(List.of("menu","progress","top","find"));if(sender.hasPermission("tsxmas.staff"))result.addAll(List.of("reset","reload"));}
+                case "delivery" -> {result.addAll(List.of("menu","start","progress","deliver"));if(sender.hasPermission("tsxmas.staff"))result.add("reset");}
                 case "build" -> {result.addAll(List.of("join","submit","vote","winners","status"));if(sender.hasPermission("tsxmas.staff"))result.addAll(List.of("approve","reject","start","end"));if(sender.hasPermission("tsxmas.admin"))result.add("reset");}
                 case "secret" -> {result.addAll(List.of("join","gift","status"));if(sender.hasPermission("tsxmas.admin"))result.addAll(List.of("match","reveal","inspect","reset"));}
                 case "raffle" -> {result.addAll(List.of("buy","status"));if(sender.hasPermission("tsxmas.admin"))result.addAll(List.of("draw","cancel","refund"));}
                 case "market" -> {result.addAll(List.of("stock","buy"));if(sender.hasPermission("tsxmas.staff"))result.addAll(List.of("restock","reload"));}
                 case "start","stop","pause","resume" -> {if(sender.hasPermission("tsxmas.staff")){result.addAll(Events.NAMES);if(args[0].equals("start"))result.add("ready");}}
-                case "pack","music" -> result.addAll(List.of("on","off"));
+                case "pack" -> {
+                    result.add("on");
+                    var config=p.settings().config();
+                    if(!config.getBoolean("resource-pack.enabled") || !config.getBoolean("resource-pack.required"))result.add("off");
+                }
+                case "music" -> result.addAll(List.of("on","off"));
                 case "tokens" -> {if(sender.hasPermission("tsxmas.admin"))result.addAll(List.of("add","remove"));}
                 default -> Bukkit.getOnlinePlayers().forEach(pl->result.add(pl.getName()));
             }
