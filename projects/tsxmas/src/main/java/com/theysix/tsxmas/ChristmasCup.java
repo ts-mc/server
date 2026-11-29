@@ -66,6 +66,12 @@ final class ChristmasCup implements Listener {
             return (String)manager.getClass().getMethod("getDiscordId",UUID.class).invoke(manager,UUID.fromString(uuid));
         }catch(ReflectiveOperationException e){return null;}
     }
+    void enterDungeonTest(Player player) {
+        if(!player.hasPermission("tsxmas.staff"))throw new IllegalArgumentException(p.text("no-permission"));
+        if(!p.integrations().has("AdvancedDungeonArena"))throw new IllegalArgumentException("AdvancedDungeonArena is not loaded.");
+        if(Bukkit.getWorld(world("dungeon"))==null)throw new IllegalArgumentException("The dungeon world is not loaded yet.");
+        if(!player.performCommand("ada join ice_dungeon"))throw new IllegalArgumentException("Could not enter the ice dungeon.");
+    }
     void enter(Player player,String name) throws Exception {
         requireOpen(name.equals("hunt")?24:1);
         if(name.equals("hunt")&&p.settings().config().getStringList("competition.presents").isEmpty())throw new IllegalArgumentException("The present hunt still needs its markers.");

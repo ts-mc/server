@@ -39,6 +39,9 @@ public final class Commands implements CommandExecutor,TabCompleter {
         permission(sender,admin?"tsxmas.admin":"tsxmas.player");
         String cmd=args.length==0?(admin?"help":"menu"):args[0].toLowerCase(Locale.ROOT);
         if(p.cup!=null){
+            if(!admin && cmd.equals("dungeon") && args.length>1 && args[1].equalsIgnoreCase("test")){
+                staff(sender);p.cup.enterDungeonTest(player(sender));return;
+            }
             if(admin && (cmd.equals("roster")||cmd.equals("winners"))){
                 if(sender instanceof Player pl)p.menus().cupWinners(pl);
                 else for(var winner:p.cup.winners())p.reply(sender,winner.track()+" #"+winner.place()+" · "+p.playerName(winner.uuid())+" · "+String.valueOf(p.cup.discordId(winner.uuid())));
@@ -225,7 +228,7 @@ public final class Commands implements CommandExecutor,TabCompleter {
     @Override public List<String> onTabComplete(CommandSender sender,Command command,String alias,String[] args) {
         boolean admin=command.getName().equals("tsxmas");if(!sender.hasPermission(admin?"tsxmas.admin":"tsxmas.player"))return List.of();
         if(p.cup!=null && !admin){
-            List<String> choices=args.length==1?List.of("menu","hub","calendar","hunt","dungeon","top","pack","rewards"):args.length==2&&args[0].equals("top")?ChristmasCup.TRACKS:List.of();
+            List<String> choices=args.length==1?List.of("menu","hub","calendar","hunt","dungeon","top","pack","rewards"):args.length==2&&args[0].equals("top")?ChristmasCup.TRACKS:args.length==2&&args[0].equals("dungeon")&&sender.hasPermission("tsxmas.staff")?List.of("test"):List.of();
             return choices.stream().filter(s->s.startsWith(args[args.length-1])).toList();
         }
         List<String> result=new ArrayList<>();
