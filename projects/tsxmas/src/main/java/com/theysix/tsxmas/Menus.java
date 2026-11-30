@@ -30,13 +30,35 @@ public final class Menus implements Listener {
         button(v,2,Material.SPRUCE_SAPLING,"Winter hub",List.of("Explore from December 1"),"hub",1);
         button(v,4,Material.CHEST,"Advent calendar",List.of("One active hour each day"),"calendar",1);
         button(v,6,Material.RED_SHULKER_BOX,"Present hunt",List.of("Enter from December 24","Your timer starts on entry"),"hunt",1);
-        button(v,13,Material.IRON_SWORD,"Enter ice dungeon",List.of("Survive waves and resupply between fights"),"dungeon",1);
+        button(v,13,Material.IRON_SWORD,"Ice dungeon party",List.of("Gather up to 4 players","Open the ready check together"),"dungeon party-menu",1);
         Material[] icons={Material.CHEST,Material.BLUE_ICE,Material.PAPER,Material.CLOCK,Material.GOLDEN_HELMET};
         for(int i=0;i<ChristmasCup.TRACKS.size();i++){
             String track=ChristmasCup.TRACKS.get(i);
             button(v,20+i,icons[i],track.toUpperCase(Locale.ROOT),List.of(ChristmasCup.PLACES.get(i)+" role places","View standings"),"top "+track,1);
         }
         player.openInventory(v.inventory);
+    }
+    void dungeonParty(Player player) {
+        View v=view("Ice Dungeon • Party",36);
+        button(v,4,Material.IRON_SWORD,"Ice dungeon",List.of("Build a party of up to 4 players.","Smaller parties can start too."),null,1);
+        button(v,10,Material.PLAYER_HEAD,"My party",List.of("Open the MythicDungeons party details"),"dungeon party",1);
+        button(v,12,Material.NAME_TAG,"Invite a player",List.of("Choose an online player","Party leader sends invitations"),"dungeon invite-menu",1);
+        button(v,14,Material.WRITABLE_BOOK,"Accept latest invite",List.of("Accept the most recent MythicDungeons party invite"),"dungeon party-join",1);
+        button(v,16,Material.IRON_DOOR,"Leave party",List.of("Leave your current party"),"dungeon party-leave",1);
+        button(v,22,Material.DIAMOND_SWORD,"Queue for the dungeon",List.of("The dungeon opens its ready check","Every party member must confirm"),"dungeon queue",1);
+        button(v,24,Material.LIME_DYE,"Ready up",List.of("Confirm the MythicDungeons queue"),"dungeon ready",1);
+        button(v,31,Material.ARROW,"Back to Xmas menu",List.of(),"menu",1);
+        player.openInventory(v.inventory);
+    }
+    void dungeonInvites(Player player) {
+        View v=view("Invite a player",54);int slot=0;
+        for(Player target:Bukkit.getOnlinePlayers()) {
+            if(target.getUniqueId().equals(player.getUniqueId()))continue;
+            if(slot>=45)break;
+            button(v,slot,Material.PLAYER_HEAD,target.getName(),List.of("Click to invite to your party"),"dungeon party-invite "+target.getName(),1);slot++;
+        }
+        if(slot==0)button(v,22,Material.PAPER,"No other players online",List.of("Invite players when they join"),null,1);
+        button(v,49,Material.ARROW,"Back to party",List.of(),"dungeon party-menu",1);player.openInventory(v.inventory);
     }
     void cupWinners(Player pl) throws Exception {
         if(!pl.hasPermission("tsxmas.staff"))throw new IllegalArgumentException(p.text("no-permission"));
@@ -159,6 +181,8 @@ public final class Menus implements Listener {
         String action=v.actions.get(event.getRawSlot());
         if(action!=null) Bukkit.getScheduler().runTask(p,()->{
             if(!player.isOnline() || player.getOpenInventory().getTopInventory().getHolder()!=v)return;
+            if(action.equals("dungeon invite-menu")) {dungeonInvites(player);return;}
+            if(action.equals("dungeon party-menu")) {dungeonParty(player);return;}
             player.closeInventory();p.commands().execute(player,false,action.split(" "));});
     }
     @EventHandler public void drag(InventoryDragEvent event) {if(event.getView().getTopInventory().getHolder() instanceof View)event.setCancelled(true);}

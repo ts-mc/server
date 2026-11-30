@@ -1,0 +1,37 @@
+{
+  "confirmed_in_game": false,
+  "dungeon_id": "CHANGE_ME",
+  "spawns": [
+    {
+      "label": "entrance-left",
+      "mob": "TSXMAS_FrostGuard",
+      "x": null,
+      "y": null,
+      "z": null,
+      "yaw": 0
+    },
+    {
+      "label": "entrance-right",
+      "mob": "TSXMAS_FrostGuard",
+      "x": null,
+      "y": null,
+      "z": null,
+      "yaw": 180
+    },
+    {
+      "label": "ground-floor-archer",
+      "mob": "TSXMAS_IceArcher",
+      "x": null,
+      "y": null,
+      "z": null,
+      "yaw": 90
+    }
+  ],
+  "player_spawn": {
+    "world": "dungeon",
+    "x": 21.5,
+    "y": 56.0,
+    "z": 11.5,
+    "confirmed_by_owner": true
+  }
+}

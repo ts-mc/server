@@ -1,0 +1,24 @@
+# Draft encounter mobs. No random spawners or automatic deployment.
+TSXMAS_FrostGuard:
+  Type: ZOMBIE
+  Display: '&bFrost Guard'
+  Health: 24
+  Damage: 3
+  Options:
+    MovementSpeed: 0.22
+    PreventSunburn: true
+    PreventOtherDrops: true
+    PreventRandomEquipment: true
+    PreventItemPickup: true
+TSXMAS_IceArcher:
+  Type: SKELETON
+  Display: '&bIce Archer'
+  Health: 20
+  Equipment:
+  - BOW HAND
+  Options:
+    MovementSpeed: 0.20
+    PreventSunburn: true
+    PreventOtherDrops: true
+    PreventRandomEquipment: true
+    PreventItemPickup: true

@@ -1,0 +1,9 @@
+# Draft only. Run-scoped acquisition/cleanup must be implemented before deployment.
+# Vanilla totem appearance until an explicitly mapped resource-pack model exists.
+TSXMAS_GingerbreadTotem:
+  Id: TOTEM_OF_UNDYING
+  Display: '&6Gingerbread Second Chance'
+  Lore:
+  - '&7Hold in your main hand or offhand.'
+  - '&7Consumed to prevent a lethal hit.'
+  - '&eFound during this dungeon run.'

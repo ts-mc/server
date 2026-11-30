@@ -38,9 +38,34 @@ public final class Commands implements CommandExecutor,TabCompleter {
     private void run(CommandSender sender,boolean admin,String[] args,boolean confirmed) throws Exception {
         permission(sender,admin?"tsxmas.admin":"tsxmas.player");
         String cmd=args.length==0?(admin?"help":"menu"):args[0].toLowerCase(Locale.ROOT);
+        if(!admin && cmd.equals("dungeon") && args.length>1 && args[1].equalsIgnoreCase("mobspawn")) {
+            staff(sender); dungeonMobspawn(sender,args); return;
+        }
+        if(!admin && cmd.equals("dungeon") && args.length>1 && args[1].equalsIgnoreCase("party")) {
+            player(sender).performCommand("party");return;
+        }
+        if(!admin && cmd.equals("dungeon") && args.length>1 && args[1].equalsIgnoreCase("party-join")) {
+            player(sender).performCommand("party join");return;
+        }
+        if(!admin && cmd.equals("dungeon") && args.length>1 && args[1].equalsIgnoreCase("party-leave")) {
+            player(sender).performCommand("party leave");return;
+        }
+        if(!admin && cmd.equals("dungeon") && args.length>1 && args[1].equalsIgnoreCase("party-invite")) {
+            player(sender).performCommand("party invite "+arg(args,2,"/xmas dungeon party-invite <player>"));return;
+        }
+        if(!admin && cmd.equals("dungeon") && args.length>1 && args[1].equalsIgnoreCase("queue")) {
+            String dungeon=p.settings().config().getString("competition.mythicdungeons-id","");
+            if(!p.integrations().has("MythicDungeons"))throw new IllegalArgumentException("The dungeon system is unavailable.");
+            if(!dungeon.matches("[A-Za-z0-9_-]{1,48}")||dungeon.equals("CHANGE_ME"))throw new IllegalArgumentException("Dungeon entry is not configured yet.");
+            if(!player(sender).hasPermission("dungeons.play"))throw new IllegalArgumentException("You do not have permission to join the dungeon.");
+            player(sender).performCommand("md play "+dungeon);return;
+        }
+        if(!admin && cmd.equals("dungeon") && args.length>1 && args[1].equalsIgnoreCase("ready")) {
+            player(sender).performCommand("ready");return;
+        }
         if(p.cup!=null){
             if(!admin && cmd.equals("dungeon") && args.length>1 && args[1].equalsIgnoreCase("test")){
-                staff(sender);p.cup.enterDungeonTest(player(sender));return;
+                staff(sender);throw new IllegalArgumentException("Dungeon test entry needs the MythicDungeons dungeon ID configured first.");
             }
             if(admin && (cmd.equals("roster")||cmd.equals("winners"))){
                 if(sender instanceof Player pl)p.menus().cupWinners(pl);
@@ -52,7 +77,8 @@ public final class Commands implements CommandExecutor,TabCompleter {
                 switch(cmd){
                     case "menu","events","help" -> p.menus().cupMenu(player(sender));
                     case "calendar","advent" -> p.menus().cupCalendar(player(sender));
-                    case "hub","hunt","dungeon" -> p.cup.enter(player(sender),cmd);
+                    case "hub","hunt" -> p.cup.enter(player(sender),cmd);
+                    case "dungeon" -> p.menus().dungeonParty(player(sender));
                     case "top","leaderboards","leaderboard" -> {
                         if(args.length<2)p.menus().cupMenu(player(sender));
                         else p.menus().cupBoard(player(sender),args[1]);
@@ -225,10 +251,63 @@ public final class Commands implements CommandExecutor,TabCompleter {
             default -> throw new IllegalArgumentException("Unknown admin command. Use /tsxmas help");
         }
     }
+    private void dungeonMobspawn(CommandSender sender,String[] args) throws Exception {
+        var spawns=new DungeonSpawns(p.getDataFolder().toPath());
+        String action=arg(args,2,"/xmas dungeon mobspawn <1-70|list|remove ID|radius 0-3|check ID>");
+        if(action.equalsIgnoreCase("list")) {
+            if(args.length!=3)throw new IllegalArgumentException("Use /xmas dungeon mobspawn list");
+            var data=spawns.load();
+            p.reply(sender,"Dungeon spawn centers: "+data.points().size()+"/70; square radius "+data.radius()+".");
+            for(var entry:data.points().entrySet()) {
+                var point=entry.getValue();
+                p.reply(sender,String.format(Locale.ROOT,"#%d: %s %.2f %.2f %.2f",entry.getKey(),point.world(),point.x(),point.y(),point.z()));
+            }
+            return;
+        }
+        if(action.equalsIgnoreCase("radius")) {
+            if(args.length!=4)throw new IllegalArgumentException("Use /xmas dungeon mobspawn radius <0-3>");
+            int radius=Integer.parseInt(args[3]);spawns.radius(radius);
+            p.reply(sender,"Saved radius "+radius+": "+(radius*2+1)+" x "+(radius*2+1)+" blocks. No mobs spawned.");return;
+        }
+        if(action.equalsIgnoreCase("remove")) {
+            if(args.length!=4)throw new IllegalArgumentException("Use /xmas dungeon mobspawn remove <1-70>");
+            int id=DungeonSpawns.id(args[3]);spawns.remove(id);p.reply(sender,"Removed dungeon mob spawn #"+id);return;
+        }
+        Player pl=player(sender);
+        String expected=p.settings().config().getString("competition.dungeon-world","");
+        if(!pl.getWorld().getName().equals(expected))throw new IllegalArgumentException("Stand in the configured dungeon world: "+expected);
+        if(action.equalsIgnoreCase("check")) {
+            if(args.length!=4)throw new IllegalArgumentException("Use /xmas dungeon mobspawn check <1-70>");
+            int id=DungeonSpawns.id(args[3]);var data=spawns.load();var point=data.points().get(id);
+            if(point==null)throw new IllegalArgumentException("That spawn ID is not saved.");
+            var spots=DungeonSpawns.candidates(point,pl.getWorld(),data.radius());
+            p.reply(sender,"Spawn #"+id+": "+spots.size()+" clear floor positions in loaded chunks. Pathfinding and protection still need testing. No mobs spawned.");return;
+        }
+        if(args.length!=3)throw new IllegalArgumentException("Use /xmas dungeon mobspawn <1-70>");
+        int id=DungeonSpawns.id(action);var l=pl.getLocation();
+        var point=new DungeonSpawns.Point(l.getWorld().getName(),l.getX(),l.getY(),l.getZ(),l.getYaw());
+        var data=spawns.load();
+        int count=DungeonSpawns.candidates(point,pl.getWorld(),data.radius()).size();
+        if(count==0)throw new IllegalArgumentException("No clear full-block floor positions nearby. Stand on the intended combat floor.");
+        boolean replaced=data.points().containsKey(id);spawns.put(id,point);
+        p.reply(sender,(replaced?"Updated":"Saved")+" dungeon mob spawn #"+id+"; "+count+" candidate positions, radius "+data.radius()+". No mobs spawned.");
+    }
     @Override public List<String> onTabComplete(CommandSender sender,Command command,String alias,String[] args) {
         boolean admin=command.getName().equals("tsxmas");if(!sender.hasPermission(admin?"tsxmas.admin":"tsxmas.player"))return List.of();
+        if(!admin && args.length==1 && args[0].equalsIgnoreCase("dungeon"))return List.of();
+        if(!admin && args.length>=2 && args[0].equalsIgnoreCase("dungeon") && sender.hasPermission("tsxmas.staff")) {
+            List<String> options=new ArrayList<>();
+            if(args.length==2) options.addAll(List.of("test","mobspawn"));
+            else if(args[1].equalsIgnoreCase("mobspawn")) {
+                if(args.length==3) { options.addAll(List.of("list","remove","radius","check")); for(int i=1;i<=70;i++)options.add(Integer.toString(i)); }
+                else if(args.length==4 && args[2].equalsIgnoreCase("radius")) options.addAll(List.of("0","1","2","3"));
+                else if(args.length==4 && (args[2].equalsIgnoreCase("remove")||args[2].equalsIgnoreCase("check"))) for(int i=1;i<=70;i++)options.add(Integer.toString(i));
+            }
+            String prefix=args[args.length-1].toLowerCase(Locale.ROOT);
+            return options.stream().filter(value->value.startsWith(prefix)).toList();
+        }
         if(p.cup!=null && !admin){
-            List<String> choices=args.length==1?List.of("menu","hub","calendar","hunt","dungeon","top","pack","rewards"):args.length==2&&args[0].equals("top")?ChristmasCup.TRACKS:args.length==2&&args[0].equals("dungeon")&&sender.hasPermission("tsxmas.staff")?List.of("test"):List.of();
+            List<String> choices=args.length==1?List.of("menu","hub","calendar","hunt","dungeon","top","pack","rewards"):args.length==2&&args[0].equals("top")?ChristmasCup.TRACKS:args.length==2&&args[0].equals("dungeon")&&sender.hasPermission("tsxmas.staff")?List.of("test","mobspawn","party","party-join","party-leave","party-invite","queue","ready"):List.of();
             return choices.stream().filter(s->s.startsWith(args[args.length-1])).toList();
         }
         List<String> result=new ArrayList<>();

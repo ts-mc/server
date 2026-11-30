@@ -46,8 +46,8 @@ resource-pack:
   url: 'https://cdn.modrinth.com/data/BXBRe04Q/versions/5VWcQiKa/A%20Very%20Minecraft%20Christmas%201.3.0%20-%2026.3.zip'
   sha1: 848a7a8e8d2ef149bec10b336b77185cb15936a2
   minecraft-version: '26.3'
-  prompt: 'TheySix Events requires these Christmas seasonal textures.'
-  required: true
+  prompt: 'Optional: download Christmas seasonal textures for TheySix Events.'
+  required: false
 integrations:
   discord-announcements: false
   discord-channel: global
@@ -64,6 +64,8 @@ competition:
   hub-world: lobby_winter
   hunt-world: present_hunt
   dungeon-world: dungeon
+  # Set to the exact MythicDungeons map ID before enabling queue.
+  mythicdungeons-id: CHANGE_ME
   # Center block [x, y, z] in the hub; four-block radius.
   hill: []
   # Quoted block coordinates in the shopping hunt, e.g. '10,65,-12'.

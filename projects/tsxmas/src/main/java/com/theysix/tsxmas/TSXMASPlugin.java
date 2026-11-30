@@ -111,6 +111,8 @@ public final class TSXMASPlugin extends JavaPlugin {
         Path dir=getDataFolder().toPath().resolve("backups").resolve(Instant.now().toString().replace(':','-')+"-"+UUID.randomUUID().toString().substring(0,8));
         Files.createDirectories(dir);store.backup(dir.resolve("tsxmas.db"));
         for(String name:settings.files.keySet())Files.copy(getDataFolder().toPath().resolve(name+".yml"),dir.resolve(name+".yml"));
+        Path spawns=getDataFolder().toPath().resolve("dungeon-spawns.yml");
+        if(Files.exists(spawns))Files.copy(spawns,dir.resolve("dungeon-spawns.yml"));
         return dir;
     }
     @FunctionalInterface public interface Action {void run() throws Exception;}

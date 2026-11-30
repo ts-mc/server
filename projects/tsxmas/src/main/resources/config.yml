@@ -65,6 +65,8 @@ competition:
   hub-world: lobby_winter
   hunt-world: present_hunt
   dungeon-world: dungeon
+  # Set to the exact MythicDungeons map ID before enabling queue.
+  mythicdungeons-id: CHANGE_ME
   # Center block [x, y, z] in the hub; four-block radius.
   hill: []
   # Quoted block coordinates in the shopping hunt, e.g. '10,65,-12'.
