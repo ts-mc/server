@@ -40,7 +40,7 @@ public final class Menus implements Listener {
     }
     void dungeonParty(Player player) {
         View v=view("Ice Dungeon • Party",36);
-        button(v,4,Material.IRON_SWORD,"Ice dungeon",List.of("Build a party of up to 4 players.","Smaller parties can start too."),null,1);
+        button(v,4,Material.IRON_SWORD,"Create party",List.of("Start a party for up to 4 players.","You can invite players later."),"dungeon party-create",1);
         button(v,10,Material.PLAYER_HEAD,"My party",List.of("Open the MythicDungeons party details"),"dungeon party",1);
         button(v,12,Material.NAME_TAG,"Invite a player",List.of("Choose an online player","Party leader sends invitations"),"dungeon invite-menu",1);
         button(v,14,Material.WRITABLE_BOOK,"Accept latest invite",List.of("Accept the most recent MythicDungeons party invite"),"dungeon party-join",1);

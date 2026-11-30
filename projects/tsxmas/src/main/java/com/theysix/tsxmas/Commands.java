@@ -3,6 +3,7 @@ package com.theysix.tsxmas;
 import org.bukkit.*;
 import org.bukkit.command.*;
 import org.bukkit.entity.Player;
+import net.playavalon.mythicdungeons.api.MythicDungeonsService;
 import java.util.*;
 
 public final class Commands implements CommandExecutor,TabCompleter {
@@ -17,6 +18,10 @@ public final class Commands implements CommandExecutor,TabCompleter {
     private int positive(String input) {int n=Integer.parseInt(input);if(n<1 || n>1_000_000)throw new IllegalArgumentException("Amount must be 1–1000000");return n;}
     private String target(String[] args,int i,String usage) throws Exception {return p.resolvePlayer(arg(args,i,usage));}
     private void staff(CommandSender sender){permission(sender,"tsxmas.staff");}
+    private void partyCommand(Player player,String command) {
+        if(!p.integrations().has("MythicDungeons"))throw new IllegalArgumentException("The party system is unavailable.");
+        if(!player.performCommand("dparty"+command))throw new IllegalArgumentException("The party command is unavailable.");
+    }
     private boolean confirm(CommandSender sender,boolean admin,String[] args,boolean confirmed) {
         if(confirmed)return true;
         String nonce=UUID.randomUUID().toString().substring(0,8);
@@ -41,17 +46,24 @@ public final class Commands implements CommandExecutor,TabCompleter {
         if(!admin && cmd.equals("dungeon") && args.length>1 && args[1].equalsIgnoreCase("mobspawn")) {
             staff(sender); dungeonMobspawn(sender,args); return;
         }
+        if(!admin && cmd.equals("dungeon") && args.length>1 && args[1].equalsIgnoreCase("party-create")) {
+            if(!p.integrations().has("MythicDungeons"))throw new IllegalArgumentException("The party system is unavailable.");
+            MythicDungeonsService service=Bukkit.getServicesManager().load(MythicDungeonsService.class);
+            if(service==null)throw new IllegalArgumentException("The party system is unavailable.");
+            if(!service.createParty(player(sender)))throw new IllegalArgumentException("You are already in a party, or the built-in party system is unavailable.");
+            p.reply(sender,"Party created. Invite players with /xmas dungeon party-invite <player>.");return;
+        }
         if(!admin && cmd.equals("dungeon") && args.length>1 && args[1].equalsIgnoreCase("party")) {
-            player(sender).performCommand("party");return;
+            partyCommand(player(sender),"");return;
         }
         if(!admin && cmd.equals("dungeon") && args.length>1 && args[1].equalsIgnoreCase("party-join")) {
-            player(sender).performCommand("party join");return;
+            partyCommand(player(sender)," join");return;
         }
         if(!admin && cmd.equals("dungeon") && args.length>1 && args[1].equalsIgnoreCase("party-leave")) {
-            player(sender).performCommand("party leave");return;
+            partyCommand(player(sender)," leave");return;
         }
         if(!admin && cmd.equals("dungeon") && args.length>1 && args[1].equalsIgnoreCase("party-invite")) {
-            player(sender).performCommand("party invite "+arg(args,2,"/xmas dungeon party-invite <player>"));return;
+            partyCommand(player(sender)," invite "+arg(args,2,"/xmas dungeon party-invite <player>"));return;
         }
         if(!admin && cmd.equals("dungeon") && args.length>1 && args[1].equalsIgnoreCase("queue")) {
             String dungeon=p.settings().config().getString("competition.mythicdungeons-id","");
@@ -61,7 +73,7 @@ public final class Commands implements CommandExecutor,TabCompleter {
             player(sender).performCommand("md play "+dungeon);return;
         }
         if(!admin && cmd.equals("dungeon") && args.length>1 && args[1].equalsIgnoreCase("ready")) {
-            player(sender).performCommand("ready");return;
+            if(!p.integrations().has("MythicDungeons")||!player(sender).performCommand("ready"))throw new IllegalArgumentException("The dungeon ready command is unavailable.");return;
         }
         if(p.cup!=null){
             if(!admin && cmd.equals("dungeon") && args.length>1 && args[1].equalsIgnoreCase("test")){
@@ -295,10 +307,14 @@ public final class Commands implements CommandExecutor,TabCompleter {
     @Override public List<String> onTabComplete(CommandSender sender,Command command,String alias,String[] args) {
         boolean admin=command.getName().equals("tsxmas");if(!sender.hasPermission(admin?"tsxmas.admin":"tsxmas.player"))return List.of();
         if(!admin && args.length==1 && args[0].equalsIgnoreCase("dungeon"))return List.of();
-        if(!admin && args.length>=2 && args[0].equalsIgnoreCase("dungeon") && sender.hasPermission("tsxmas.staff")) {
+        if(!admin && args.length>=2 && args[0].equalsIgnoreCase("dungeon")) {
             List<String> options=new ArrayList<>();
-            if(args.length==2) options.addAll(List.of("test","mobspawn"));
-            else if(args[1].equalsIgnoreCase("mobspawn")) {
+            if(args.length==2) {
+                options.addAll(List.of("party","party-create","party-join","party-leave","party-invite","queue","ready"));
+                if(sender.hasPermission("tsxmas.staff"))options.addAll(List.of("test","mobspawn"));
+            } else if(args.length==3 && args[1].equalsIgnoreCase("party-invite") && sender instanceof Player player) {
+                for(Player target:Bukkit.getOnlinePlayers())if(!target.getUniqueId().equals(player.getUniqueId()))options.add(target.getName());
+            } else if(sender.hasPermission("tsxmas.staff") && args[1].equalsIgnoreCase("mobspawn")) {
                 if(args.length==3) { options.addAll(List.of("list","remove","radius","check")); for(int i=1;i<=70;i++)options.add(Integer.toString(i)); }
                 else if(args.length==4 && args[2].equalsIgnoreCase("radius")) options.addAll(List.of("0","1","2","3"));
                 else if(args.length==4 && (args[2].equalsIgnoreCase("remove")||args[2].equalsIgnoreCase("check"))) for(int i=1;i<=70;i++)options.add(Integer.toString(i));
@@ -307,7 +323,7 @@ public final class Commands implements CommandExecutor,TabCompleter {
             return options.stream().filter(value->value.startsWith(prefix)).toList();
         }
         if(p.cup!=null && !admin){
-            List<String> choices=args.length==1?List.of("menu","hub","calendar","hunt","dungeon","top","pack","rewards"):args.length==2&&args[0].equals("top")?ChristmasCup.TRACKS:args.length==2&&args[0].equals("dungeon")&&sender.hasPermission("tsxmas.staff")?List.of("test","mobspawn","party","party-join","party-leave","party-invite","queue","ready"):List.of();
+            List<String> choices=args.length==1?List.of("menu","hub","calendar","hunt","dungeon","top","pack","rewards"):args.length==2&&args[0].equals("top")?ChristmasCup.TRACKS:List.of();
             return choices.stream().filter(s->s.startsWith(args[args.length-1])).toList();
         }
         List<String> result=new ArrayList<>();
