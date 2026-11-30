@@ -73,7 +73,7 @@ final class ChristmasCup implements Listener {
         if(!player.performCommand("ada join ice_dungeon"))throw new IllegalArgumentException("Could not enter the ice dungeon.");
     }
     void enter(Player player,String name) throws Exception {
-        requireOpen(name.equals("hunt")?24:1);
+        if(!name.equals("hub"))requireOpen(name.equals("hunt")?24:1);
         if(name.equals("hunt")&&p.settings().config().getStringList("competition.presents").isEmpty())throw new IllegalArgumentException("The present hunt still needs its markers.");
         if(name.equals("dungeon")){
             if(!player.performCommand("ada join ice_dungeon"))throw new IllegalArgumentException("The ice arena is unavailable.");
@@ -88,12 +88,12 @@ final class ChristmasCup implements Listener {
     }
     @EventHandler(ignoreCancelled=true) public void travel(PlayerTeleportEvent e){
         String target=e.getTo().getWorld().getName();
-        if((target.equals(world("hunt"))&&!open(24))||(target.equals(world("hub"))&&!open(1)))e.setCancelled(true);
+        if(target.equals(world("hunt"))&&!open(24))e.setCancelled(true);
     }
     @EventHandler public void loginPosition(org.spigotmc.event.player.PlayerSpawnLocationEvent e){
         String target=e.getSpawnLocation().getWorld().getName();
-        if(target.equals(world("hunt"))&&!open(24)||target.equals(world("hub"))&&!open(1)){
-            e.setSpawnLocation(open(1)&&Bukkit.getWorld(world("hub"))!=null?spawn("hub"):Bukkit.getWorlds().getFirst().getSpawnLocation());
+        if(target.equals(world("hunt"))&&!open(24)){
+            e.setSpawnLocation(Bukkit.getWorld(world("hub"))!=null?spawn("hub"):Bukkit.getWorlds().getFirst().getSpawnLocation());
         }
     }
     @EventHandler public void login(PlayerJoinEvent e){
