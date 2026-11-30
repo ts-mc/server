@@ -65,6 +65,11 @@ public final class Settings {
         UUID.fromString(config().getString("resource-pack.id"));
         if(config().getInt("leaderboards.limit",10)<1||config().getInt("leaderboards.limit",10)>28)throw new IllegalArgumentException("leaderboards.limit must be 1–28");
         if(config().getLong("leaderboards.refresh-seconds",10)<1||config().getLong("leaderboards.refresh-seconds",10)>300)throw new IllegalArgumentException("leaderboards.refresh-seconds must be 1–300");
+        if(config().getInt("competition.dungeon-max-party-size",8)<1||config().getInt("competition.dungeon-max-party-size",8)>8)throw new IllegalArgumentException("Dungeon party size must be 1–8");
+        if(config().getInt("competition.dungeon-max-waves",50)!=50)throw new IllegalArgumentException("The Christmas dungeon must end at wave 50");
+        if(config().getLong("competition.dungeon-cooldown-hours",2)!=2)throw new IllegalArgumentException("Dungeon cooldown must be 2 hours");
+        String dungeonId=config().getString("competition.mythicdungeons-id","CHANGE_ME");
+        if(!dungeonId.equals("CHANGE_ME")&&!dungeonId.isBlank())requireReward(config().getString("competition.dungeon-win-reward","dungeon-win"));
         double mh=events().getDouble("delivery.marker-horizontal-radius",1.5),mv=events().getDouble("delivery.marker-vertical-radius",2.5);
         if(!Double.isFinite(mh)||!Double.isFinite(mv)||mh<0||mh>3||mv<0||mv>4)throw new IllegalArgumentException("Delivery marker radii must be horizontal 0..3 and vertical 0..4");
         var holograms=locations().getConfigurationSection("holograms");

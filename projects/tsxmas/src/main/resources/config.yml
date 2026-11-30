@@ -67,6 +67,11 @@ competition:
   dungeon-world: dungeon
   # Set to the exact MythicDungeons map ID before enabling queue.
   mythicdungeons-id: CHANGE_ME
+  # The map's own Requirements.MaxPartySize must also be set to 8.
+  dungeon-max-party-size: 8
+  dungeon-max-waves: 50
+  dungeon-cooldown-hours: 2
+  dungeon-win-reward: dungeon-win
   # Center block [x, y, z] in the hub; four-block radius.
   hill: []
   # Quoted block coordinates in the shopping hunt, e.g. '10,65,-12'.

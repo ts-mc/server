@@ -40,6 +40,10 @@ rewards:
     - {type: ITEM, material: GOLD_INGOT, amount: 3, name: Christmas Champion}
   participant:
     - {type: TOKENS, amount: 15}
+  dungeon-win:
+    - {type: TOKENS, amount: 40}
+    - {type: XP, amount: 250}
+    - {type: ITEM, material: AMETHYST_SHARD, amount: 1, name: Ice Dungeon Trophy, lore: ['Cleared the Christmas dungeon.']}
   # Examples only: these definitions are never assigned to default events.
   vault-example:
     - {type: MONEY, amount: 100}

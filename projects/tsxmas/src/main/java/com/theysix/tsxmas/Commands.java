@@ -63,14 +63,29 @@ public final class Commands implements CommandExecutor,TabCompleter {
             partyCommand(player(sender)," leave");return;
         }
         if(!admin && cmd.equals("dungeon") && args.length>1 && args[1].equalsIgnoreCase("party-invite")) {
+            if(p.dungeonRuns()!=null)p.dungeonRuns().checkInvite(player(sender));
             partyCommand(player(sender)," invite "+arg(args,2,"/xmas dungeon party-invite <player>"));return;
+        }
+        if(!admin && cmd.equals("dungeon") && args.length>1 && List.of("party-disband","party-kick","party-lead").contains(args[1].toLowerCase(Locale.ROOT))) {
+            String action=args[1].toLowerCase(Locale.ROOT);
+            String suffix=action.equals("party-disband")?" disband":action.equals("party-kick")?" kick "+arg(args,2,"/xmas dungeon party-kick <player>"):" givelead "+arg(args,2,"/xmas dungeon party-lead <player>");
+            partyCommand(player(sender),suffix);return;
+        }
+        if(!admin && cmd.equals("dungeon") && args.length>1 && List.of("notready","leave").contains(args[1].toLowerCase(Locale.ROOT))) {
+            if(!p.integrations().has("MythicDungeons")||!player(sender).performCommand(args[1].equalsIgnoreCase("leave")?"md leave":"notready"))throw new IllegalArgumentException("The dungeon command is unavailable.");return;
         }
         if(!admin && cmd.equals("dungeon") && args.length>1 && args[1].equalsIgnoreCase("queue")) {
             String dungeon=p.settings().config().getString("competition.mythicdungeons-id","");
             if(!p.integrations().has("MythicDungeons"))throw new IllegalArgumentException("The dungeon system is unavailable.");
             if(!dungeon.matches("[A-Za-z0-9_-]{1,48}")||dungeon.equals("CHANGE_ME"))throw new IllegalArgumentException("Dungeon entry is not configured yet.");
-            if(!player(sender).hasPermission("dungeons.play"))throw new IllegalArgumentException("You do not have permission to join the dungeon.");
-            player(sender).performCommand("md play "+dungeon);return;
+            Player pl=player(sender);
+            if(p.cup!=null)p.cup.requireDungeonOpen(pl);
+            if(!pl.hasPermission("dungeons.play"))throw new IllegalArgumentException("You do not have permission to join the dungeon.");
+            MythicDungeonsService service=Bukkit.getServicesManager().load(MythicDungeonsService.class);
+            if(service==null||p.dungeonRuns()==null)throw new IllegalArgumentException("The dungeon system is unavailable.");
+            p.dungeonRuns().checkQueue(pl,service);
+            if(!service.initiateDungeonForPlayer(pl,dungeon))throw new IllegalArgumentException("Could not queue for the dungeon; check the MythicDungeons message above.");
+            return;
         }
         if(!admin && cmd.equals("dungeon") && args.length>1 && args[1].equalsIgnoreCase("ready")) {
             if(!p.integrations().has("MythicDungeons")||!player(sender).performCommand("ready"))throw new IllegalArgumentException("The dungeon ready command is unavailable.");return;
@@ -310,9 +325,9 @@ public final class Commands implements CommandExecutor,TabCompleter {
         if(!admin && args.length>=2 && args[0].equalsIgnoreCase("dungeon")) {
             List<String> options=new ArrayList<>();
             if(args.length==2) {
-                options.addAll(List.of("party","party-create","party-join","party-leave","party-invite","queue","ready"));
+                options.addAll(List.of("party","party-create","party-join","party-leave","party-invite","party-disband","party-kick","party-lead","queue","ready","notready","leave"));
                 if(sender.hasPermission("tsxmas.staff"))options.addAll(List.of("test","mobspawn"));
-            } else if(args.length==3 && args[1].equalsIgnoreCase("party-invite") && sender instanceof Player player) {
+            } else if(args.length==3 && List.of("party-invite","party-kick","party-lead").contains(args[1].toLowerCase(Locale.ROOT)) && sender instanceof Player player) {
                 for(Player target:Bukkit.getOnlinePlayers())if(!target.getUniqueId().equals(player.getUniqueId()))options.add(target.getName());
             } else if(sender.hasPermission("tsxmas.staff") && args[1].equalsIgnoreCase("mobspawn")) {
                 if(args.length==3) { options.addAll(List.of("list","remove","radius","check")); for(int i=1;i<=70;i++)options.add(Integer.toString(i)); }

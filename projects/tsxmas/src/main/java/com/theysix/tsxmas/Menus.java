@@ -7,6 +7,7 @@ import org.bukkit.event.inventory.*;
 import org.bukkit.inventory.*;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.playavalon.mythicdungeons.api.MythicDungeonsService;
 import java.util.*;
 
 public final class Menus implements Listener {
@@ -30,7 +31,7 @@ public final class Menus implements Listener {
         button(v,2,Material.SPRUCE_SAPLING,"Winter hub",List.of("Explore from December 1"),"hub",1);
         button(v,4,Material.CHEST,"Advent calendar",List.of("One active hour each day"),"calendar",1);
         button(v,6,Material.RED_SHULKER_BOX,"Present hunt",List.of("Enter from December 24","Your timer starts on entry"),"hunt",1);
-        button(v,13,Material.IRON_SWORD,"Ice dungeon party",List.of("Gather up to 4 players","Open the ready check together"),"dungeon party-menu",1);
+        button(v,13,Material.IRON_SWORD,"Ice dungeon party",List.of("Gather up to 8 players","Manage your party and run"),"dungeon party-menu",1);
         Material[] icons={Material.CHEST,Material.BLUE_ICE,Material.PAPER,Material.CLOCK,Material.GOLDEN_HELMET};
         for(int i=0;i<ChristmasCup.TRACKS.size();i++){
             String track=ChristmasCup.TRACKS.get(i);
@@ -39,15 +40,39 @@ public final class Menus implements Listener {
         player.openInventory(v.inventory);
     }
     void dungeonParty(Player player) {
-        View v=view("Ice Dungeon • Party",36);
-        button(v,4,Material.IRON_SWORD,"Create party",List.of("Start a party for up to 4 players.","You can invite players later."),"dungeon party-create",1);
-        button(v,10,Material.PLAYER_HEAD,"My party",List.of("Open the MythicDungeons party details"),"dungeon party",1);
-        button(v,12,Material.NAME_TAG,"Invite a player",List.of("Choose an online player","Party leader sends invitations"),"dungeon invite-menu",1);
-        button(v,14,Material.WRITABLE_BOOK,"Accept latest invite",List.of("Accept the most recent MythicDungeons party invite"),"dungeon party-join",1);
-        button(v,16,Material.IRON_DOOR,"Leave party",List.of("Leave your current party"),"dungeon party-leave",1);
-        button(v,22,Material.DIAMOND_SWORD,"Queue for the dungeon",List.of("The dungeon opens its ready check","Every party member must confirm"),"dungeon queue",1);
-        button(v,24,Material.LIME_DYE,"Ready up",List.of("Confirm the MythicDungeons queue"),"dungeon ready",1);
-        button(v,31,Material.ARROW,"Back to Xmas menu",List.of(),"menu",1);
+        View v=view("Xmas Dungeon • Party & Run",54);
+        MythicDungeonsService service=Bukkit.getServicesManager().load(MythicDungeonsService.class);
+        var party=service==null?null:service.getParty(player);
+        int maxParty=p.settings().config().getInt("competition.dungeon-max-party-size",8);
+        String status=party==null?"No party yet":party.getPlayers().size()+" / "+maxParty+" players • Leader: "+party.getLeader().getName();
+        button(v,4,Material.IRON_SWORD,"Party status",List.of(status),"dungeon party",1);
+        if(party!=null) {
+            int slot=10;
+            for(Player member:party.getPlayers()) {
+                if(slot>17)break;
+                button(v,slot++,Material.PLAYER_HEAD,member.getName(),List.of(member.getUniqueId().equals(party.getLeader().getUniqueId())?"Leader":"Member","Click to manage"),"dungeon member-menu "+member.getName(),1);
+            }
+        }
+        button(v,19,Material.EMERALD,"Create party",List.of("Start a party before inviting players"),"dungeon party-create",1);
+        button(v,20,Material.NAME_TAG,"Invite player",List.of("Choose an online player"),"dungeon invite-menu",1);
+        button(v,21,Material.WRITABLE_BOOK,"Accept invite",List.of("Join the most recent invitation"),"dungeon party-join",1);
+        button(v,22,Material.IRON_DOOR,"Leave party",List.of("Leave your current party"),"dungeon party-leave",1);
+        button(v,23,Material.BARRIER,"Disband party",List.of("Leader only • removes all members"),"dungeon party-disband",1);
+        button(v,29,Material.DIAMOND_SWORD,"Queue for dungeon",List.of("Requires a configured dungeon map","All party members must be off cooldown"),"dungeon queue",1);
+        button(v,30,Material.LIME_DYE,"Ready up",List.of("Confirm the dungeon queue"),"dungeon ready",1);
+        button(v,31,Material.RED_DYE,"Cancel ready check",List.of("Withdraw from the queue"),"dungeon notready",1);
+        button(v,32,Material.OAK_DOOR,"Leave dungeon",List.of("Exit your current dungeon run"),"dungeon leave",1);
+        button(v,40,Material.CLOCK,"Run status",List.of(p.dungeonRuns()==null?"Dungeon integration unavailable":p.dungeonRuns().status(player)),null,1);
+        button(v,49,Material.ARROW,"Back to Xmas menu",List.of(),"menu",1);
+        player.openInventory(v.inventory);
+    }
+    void dungeonMember(Player player,String name) {
+        Player target=Bukkit.getPlayerExact(name);
+        if(target==null) {p.reply(player,"That player is no longer online.");dungeonParty(player);return;}
+        View v=view("Party • "+name,27);
+        button(v,11,Material.GOLDEN_HELMET,"Make leader",List.of("Transfer party leadership"),"dungeon party-lead "+name,1);
+        button(v,15,Material.BARRIER,"Remove from party",List.of("Leader only"),"dungeon party-kick "+name,1);
+        button(v,22,Material.ARROW,"Back to party",List.of(),"dungeon party-menu",1);
         player.openInventory(v.inventory);
     }
     void dungeonInvites(Player player) {
@@ -183,6 +208,7 @@ public final class Menus implements Listener {
             if(!player.isOnline() || player.getOpenInventory().getTopInventory().getHolder()!=v)return;
             if(action.equals("dungeon invite-menu")) {dungeonInvites(player);return;}
             if(action.equals("dungeon party-menu")) {dungeonParty(player);return;}
+            if(action.startsWith("dungeon member-menu ")) {dungeonMember(player,action.substring("dungeon member-menu ".length()));return;}
             player.closeInventory();p.commands().execute(player,false,action.split(" "));});
     }
     @EventHandler public void drag(InventoryDragEvent event) {if(event.getView().getTopInventory().getHolder() instanceof View)event.setCancelled(true);}

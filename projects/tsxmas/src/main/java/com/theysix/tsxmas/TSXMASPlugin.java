@@ -21,6 +21,7 @@ public final class TSXMASPlugin extends JavaPlugin {
     private Expansion expansion;
     private Presentation presentation;
     private Leaderboards leaderboards;
+    private DungeonRuns dungeonRuns;
     ChristmasCup cup;
     private long lastFailure;
     @Override public void onEnable() {
@@ -33,6 +34,10 @@ public final class TSXMASPlugin extends JavaPlugin {
             for(String name:List.of("xmas","tsxmas")) {Objects.requireNonNull(getCommand(name)).setExecutor(commands);getCommand(name).setTabCompleter(commands);}
             getServer().getPluginManager().registerEvents(menus,this);
             getServer().getPluginManager().registerEvents(new WorldEvents(this),this);
+            if(integrations.has("MythicDungeons")){
+                dungeonRuns=new DungeonRuns(this);
+                getServer().getPluginManager().registerEvents(dungeonRuns,this);
+            }
             if(settings.config().getBoolean("competition.enabled")) {
                 cup=new ChristmasCup(this);
                 getServer().getPluginManager().registerEvents(cup,this);
@@ -42,7 +47,7 @@ public final class TSXMASPlugin extends JavaPlugin {
             getServer().getScheduler().runTaskLater(this,presentation::refresh,40L);
             if(integrations.has("PlaceholderAPI")) {expansion=new Expansion(this);expansion.register();}
             getServer().getScheduler().runTaskTimer(this,()->{
-                try {if(cup!=null)cup.tick();else events.tick();for(Player player:Bukkit.getOnlinePlayers()) rewards.deliver(player);}
+                try {if(cup!=null)cup.tick();else events.tick();for(Player player:Bukkit.getOnlinePlayers()) if(dungeonRuns==null||!dungeonRuns.active(player))rewards.deliver(player);}
                 catch(Exception e) {if(System.currentTimeMillis()-lastFailure>60000){getLogger().severe("Event scheduler failed: "+e.getClass().getSimpleName()+"; inspect configuration and database");lastFailure=System.currentTimeMillis();}}
             },200L,200L);
             getServer().getScheduler().runTaskTimer(this,presentation::updateLeaderboards,20L,20L);
@@ -119,5 +124,6 @@ public final class TSXMASPlugin extends JavaPlugin {
     public void tryPlayer(Player player,Action work) {try{work.run();}catch(Exception e){reply(player,text("error")+e.getMessage());}}
     public Settings settings(){return settings;} public Store store(){return store;} public Rewards rewards(){return rewards;} public Events events(){return events;}
     public Integrations integrations(){return integrations;} public Menus menus(){return menus;} public Commands commands(){return commands;}
+    public DungeonRuns dungeonRuns(){return dungeonRuns;}
     public Presentation presentation(){return presentation;}
 }

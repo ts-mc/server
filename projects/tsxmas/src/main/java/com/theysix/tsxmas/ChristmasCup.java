@@ -18,6 +18,8 @@ final class ChristmasCup implements Listener {
     private final Map<UUID,Location> positions=new HashMap<>();
     private final Map<UUID,Long> active=new HashMap<>();
     private final Map<UUID,Long> runs=new HashMap<>();
+    private final Map<UUID,Integer> runWaves=new HashMap<>();
+    int clearedWaves(Player player){return runWaves.getOrDefault(player.getUniqueId(),0);}
     private record Snapshot(long expires,List<Map<String,String>> rows){}
     private final Map<String,Snapshot> snapshots=new HashMap<>();
     ChristmasCup(TSXMASPlugin p) throws Exception {
@@ -28,6 +30,7 @@ final class ChristmasCup implements Listener {
     private LocalDate date(){return LocalDate.now(p.settings().zone);}
     private boolean open(int day){var d=date();return d.getYear()==p.settings().year && d.getMonthValue()==12 && d.getDayOfMonth()>=day && d.getDayOfMonth()<=25;}
     private void requireOpen(int day){if(!open(day))throw new IllegalArgumentException("Open December "+day+"–25 ("+p.settings().zone+")");}
+    void requireDungeonOpen(Player player){if(!player.isOp())requireOpen(1);}
     private String world(String name){return p.settings().config().getString("competition."+name+"-world","");}
     private Location spawn(String name){
         World w=Bukkit.getWorld(world(name));
@@ -159,17 +162,22 @@ final class ChristmasCup implements Listener {
     }
     void wave(CommandSender sender,String[] args) throws Exception {
         if(!(sender instanceof ConsoleCommandSender)||args.length!=3)throw new IllegalArgumentException("Console: tsxmas wave <online player> <start|cleared-wave>");
-        requireOpen(1);Player pl=Bukkit.getPlayerExact(args[1]);
-        if(pl==null||!pl.getWorld().getName().equals(world("dungeon")))throw new IllegalArgumentException("Player must be in the ice dungeon.");
+        Player pl=Bukkit.getPlayerExact(args[1]);
+        if(pl==null)throw new IllegalArgumentException("Player must be online.");
+        if(!pl.isOp())requireOpen(1);
+        boolean inConfiguredRun=p.settings().config().getString("competition.mythicdungeons-id","").equals(db.get("dungeon-active",pl.getUniqueId().toString(),"map",""));
+        if(!inConfiguredRun&&!pl.getWorld().getName().equals(world("dungeon")))throw new IllegalArgumentException("Player must be in the ice dungeon.");
         UUID id=pl.getUniqueId();
-        if(args[2].equals("start"))runs.put(id,System.nanoTime());
+        if(args[2].equals("start")){runs.put(id,System.nanoTime());runWaves.put(id,0);}
         else {
             int wave=Integer.parseInt(args[2]);Long started=runs.get(id);
-            if(wave<1||started==null||pl.isDead())throw new IllegalArgumentException("No active run or invalid wave.");
+            int maxWave=p.settings().config().getInt("competition.dungeon-max-waves",50);
+            if(wave<1||wave>maxWave||started==null||pl.isDead()||wave!=runWaves.getOrDefault(id,0)+1)throw new IllegalArgumentException("No active run or invalid next wave (1–"+maxWave+").");
             score("dungeon",id.toString(),wave,(System.nanoTime()-started)/1_000_000);
+            runWaves.put(id,wave);
         }
     }
-    @EventHandler public void death(org.bukkit.event.entity.PlayerDeathEvent e){runs.remove(e.getEntity().getUniqueId());}
+    @EventHandler public void death(org.bukkit.event.entity.PlayerDeathEvent e){runs.remove(e.getEntity().getUniqueId());runWaves.remove(e.getEntity().getUniqueId());}
     void hookVotes() throws Exception {
         var manager=Bukkit.getPluginManager();var provider=manager.getPlugin("VotifierPlus");
         if(provider==null){p.getLogger().warning("Christmas vote scoring needs VotifierPlus");return;}
