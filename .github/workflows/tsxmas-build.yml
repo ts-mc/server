@@ -1,0 +1,26 @@
+name: Build TSXMAS
+on:
+  push:
+    paths:
+      - 'projects/tsxmas/**'
+      - '.github/workflows/tsxmas-build.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - run: mvn --batch-mode verify
+        working-directory: projects/tsxmas
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TSXMAS
+          path: projects/tsxmas/target/TSXMAS.v*.jar
+          if-no-files-found: error
